@@ -10,7 +10,7 @@
 window.ZIXUE_CLOUD_CONFIG = {
   enabled: true,
   provider: 'supabase',
-  supabaseUrl: 'db.nshqikclkpkmxwyfpidq.supabase.co',
+  supabaseUrl: 'https://db.nshqikclkpkmxwyfpidq.supabase.co',
   supabaseAnonKey: 'sb_publishable_8oez9LX5-pCFfSLhWTGipA_7kWRJ0v6',
   table: 'app_state',
   stateKey: 'default',
