@@ -31,13 +31,23 @@ function configured(cfg = getConfig()) {
   return Boolean(cfg.enabled && cfg.provider === 'supabase' && cfg.supabaseUrl && cfg.supabaseAnonKey && cfg.table && cfg.stateKey);
 }
 
+function isPublishableKey(key) {
+  return String(key || '').startsWith('sb_publishable_');
+}
+
 function headers(cfg) {
-  return {
+  const base = {
     apikey: cfg.supabaseAnonKey,
-    Authorization: `Bearer ${cfg.supabaseAnonKey}`,
     'Content-Type': 'application/json',
     Accept: 'application/json'
   };
+  // Supabase new publishable keys are API keys, not JWTs.
+  // Do not send them as Authorization: Bearer, otherwise PostgREST can reject the request.
+  // Legacy anon JWT keys may still be sent as Bearer tokens.
+  if (!isPublishableKey(cfg.supabaseAnonKey)) {
+    base.Authorization = `Bearer ${cfg.supabaseAnonKey}`;
+  }
+  return base;
 }
 
 function saveStatus(status) {
@@ -92,7 +102,7 @@ async function request(cfg, url, options = {}) {
     const body = await parseResponse(response);
     if (!response.ok) {
       const message = typeof body === 'string' ? body : body?.message || body?.error_description || body?.error || `HTTP ${response.status}`;
-      throw new Error(message);
+      throw new Error(`[HTTP ${response.status}] ${message}`);
     }
     return body;
   } catch (error) {
@@ -109,6 +119,9 @@ function validateConfig(cfg) {
   }
   if (!cfg.supabaseAnonKey || cfg.supabaseAnonKey.length < 20) {
     throw new Error('Supabase anon public key / publishable key 未填好。');
+  }
+  if (cfg.supabaseAnonKey.startsWith('sb_secret_')) {
+    throw new Error('不能把 Supabase secret key 放在前端，請使用 publishable key 或 legacy anon public key。');
   }
 }
 

@@ -1,2 +1,2 @@
-chinese-learning-mvp-v2.4.1-syncfix
+chinese-learning-mvp-v2.4.2-publishable-key-fix
 Fixes stuck syncing status, adds Supabase request timeout and persistent error status.
