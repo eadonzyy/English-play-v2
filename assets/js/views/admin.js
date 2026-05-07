@@ -91,8 +91,11 @@ function bindRadicalAi(main, editing) {
 
 export function renderAdminDashboard(main) {
   const data = db();
+  const cloud = Store.cloudStatus();
+  const cloudMessage = cloud?.message || '目前使用本機模式。若要多台電腦看到同一份內容，請按 docs/SUPABASE_SETUP.md 啟用 Supabase 雲端同步。';
+  const cloudBadge = cloud?.mode === 'cloud' ? 'good' : cloud?.mode === 'error' ? 'bad' : 'warn';
   main.innerHTML = `
-    ${UI.topbar('管理端', '維護部首、漢字、題目與素材。版本 v2.3-firefix2：已加入火部 AI 修正與本地資料自動遷移。')}
+    ${UI.topbar('管理端', '維護部首、漢字、題目與素材。版本 v2.4-cloud-sync：已加入 GitHub Pages + Supabase 多電腦同步方案。')}
     ${tabs('admin-dashboard')}
     <div class="grid four">
       <div class="card kpi"><div><span class="badge good">部首</span><div class="num">${data.radicals.length}</div></div><div class="emoji">🔤</div></div>
@@ -101,11 +104,39 @@ export function renderAdminDashboard(main) {
       <div class="card kpi"><div><span class="badge warn">素材</span><div class="num">${data.media.length}</div></div><div class="emoji">🖼️</div></div>
     </div>
     <div class="card" style="margin-top:18px">
-      <h3>升級提示</h3>
-      <p>目前所有資料保存在瀏覽器 localStorage，適合 MVP 測試。正式上線時只需要把 <code>assets/js/core/store.js</code> 的讀寫換成 API，即可接 MySQL、PostgreSQL、Firebase 或 Supabase。</p>
-      <div class="actions"><a class="btn primary" href="#admin-characters">新增漢字</a><a class="btn secondary" href="#admin-questions">新增題目</a></div>
+      <h3>資料同步狀態</h3>
+      <p><span class="badge ${cloudBadge}">${UI.escape(cloud?.mode || 'local')}</span> ${UI.escape(cloudMessage)}</p>
+      <p class="muted">GitHub Pages 是靜態網站，不能直接保存所有電腦共用的資料。v2.4 已加入 Supabase 雲端同步；設定後，一台電腦修改漢字、部首、班級或題目，其他電腦重新打開網站即可看到同一份資料。</p>
+      <div class="actions">
+        <button class="btn secondary" data-cloud-pull>從雲端讀取</button>
+        <button class="btn primary" data-cloud-push>上傳本機資料到雲端</button>
+      </div>
+    </div>
+    <div class="card" style="margin-top:18px">
+      <h3>常用操作</h3>
+      <div class="actions"><a class="btn primary" href="#admin-characters">新增漢字</a><a class="btn secondary" href="#admin-radicals">新增部首</a><a class="btn secondary" href="#admin-questions">新增題目</a></div>
     </div>
   `;
+  main.querySelector('[data-cloud-pull]')?.addEventListener('click', async () => {
+    try {
+      const result = await Store.pullCloudNow();
+      UI.toast(result ? '已從雲端讀取並更新本機資料。' : '雲端尚未有資料。');
+      renderAdminDashboard(main);
+    } catch (error) {
+      UI.toast(`讀取失敗：${error.message}`);
+      renderAdminDashboard(main);
+    }
+  });
+  main.querySelector('[data-cloud-push]')?.addEventListener('click', async () => {
+    try {
+      await Store.pushCloudNow();
+      UI.toast('已上傳本機資料到雲端。');
+      renderAdminDashboard(main);
+    } catch (error) {
+      UI.toast(`上傳失敗：${error.message}`);
+      renderAdminDashboard(main);
+    }
+  });
 }
 
 export function renderCharacterAdmin(main, query = {}) {

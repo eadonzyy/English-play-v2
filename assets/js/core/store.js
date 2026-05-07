@@ -1,9 +1,10 @@
 import { SEED } from '../data/seed.js';
+import { CloudSync } from './cloudSync.js';
 
 const DB_KEY = 'zixue_db_v2';
 const AUTH_KEY = 'zixue_current_user';
 const SCHEMA_VERSION = 3;
-const PATCH_VERSION = '20260507-fire-ai-fix-2';
+const PATCH_VERSION = '20260507-cloud-sync-v24';
 
 const FIRE_RADICAL = {
   id: 'rad_fire_auto',
@@ -104,6 +105,21 @@ function withDefaults(db) {
   return migrate(db || {});
 }
 
+let readyPromise = null;
+let pushTimer = null;
+
+function scheduleCloudPush(db) {
+  const cfg = CloudSync.getConfig();
+  if (!CloudSync.isConfigured(cfg) || !cfg.syncOnChange) return;
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(() => {
+    CloudSync.push(clone(db)).catch(error => {
+      console.warn('雲端同步失敗。', error);
+      window.dispatchEvent(new CustomEvent('cloud:changed', { detail: { ok: false, mode: 'error', message: `雲端同步失敗：${error.message}` } }));
+    });
+  }, 350);
+}
+
 export const Store = {
   init() {
     const raw = localStorage.getItem(DB_KEY);
@@ -124,11 +140,36 @@ export const Store = {
       return clone(seeded);
     }
   },
+  async ready() {
+    if (readyPromise) return readyPromise;
+    readyPromise = (async () => {
+      const local = Store.init();
+      const cfg = CloudSync.getConfig();
+      if (!CloudSync.isConfigured(cfg) || !cfg.syncOnLoad) return local;
+      try {
+        const remote = await CloudSync.pull();
+        if (remote) {
+          const merged = migrate(remote);
+          localStorage.setItem(DB_KEY, JSON.stringify(merged));
+          return clone(merged);
+        }
+        await CloudSync.push(local);
+        return local;
+      } catch (error) {
+        console.warn('雲端讀取失敗，已改用本機快取。', error);
+        window.dispatchEvent(new CustomEvent('cloud:changed', { detail: { ok: false, mode: 'error', message: `雲端讀取失敗，已改用本機資料：${error.message}` } }));
+        return local;
+      }
+    })();
+    return readyPromise;
+  },
   get() {
     return Store.init();
   },
   set(db) {
-    localStorage.setItem(DB_KEY, JSON.stringify(migrate(db)));
+    const next = migrate(db);
+    localStorage.setItem(DB_KEY, JSON.stringify(next));
+    scheduleCloudPush(next);
     window.dispatchEvent(new CustomEvent('db:changed'));
   },
   mutate(fn) {
@@ -137,10 +178,31 @@ export const Store = {
     Store.set(db);
     return db;
   },
+  async pullCloudNow() {
+    if (!CloudSync.isConfigured()) throw new Error('尚未啟用雲端同步，請先設定 assets/js/config/cloud.js。');
+    const remote = await CloudSync.pull();
+    if (remote) {
+      const merged = migrate(remote);
+      localStorage.setItem(DB_KEY, JSON.stringify(merged));
+      window.dispatchEvent(new CustomEvent('db:changed'));
+      return clone(merged);
+    }
+    return null;
+  },
+  async pushCloudNow() {
+    if (!CloudSync.isConfigured()) throw new Error('尚未啟用雲端同步，請先設定 assets/js/config/cloud.js。');
+    const db = Store.get();
+    await CloudSync.push(db);
+    return db;
+  },
+  cloudStatus() {
+    return CloudSync.status();
+  },
   reset() {
     const seeded = migrate(clone(SEED));
     localStorage.setItem(DB_KEY, JSON.stringify(seeded));
     localStorage.removeItem(AUTH_KEY);
+    scheduleCloudPush(seeded);
   },
   getAuthKey() {
     return AUTH_KEY;

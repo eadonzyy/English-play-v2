@@ -1,4 +1,4 @@
-export const APP_VERSION = 'v2.3-firefix2';
+export const APP_VERSION = 'v2.4-cloud-sync';
 window.ZIXUE_APP_VERSION = APP_VERSION;
 import { Store } from './core/store.js';
 import { Auth } from './core/auth.js';
@@ -13,7 +13,7 @@ import { renderAdminDashboard, renderCharacterAdmin, renderRadicalAdmin, renderQ
 import { renderSchoolAdmin, renderSubscriptionAdmin, renderAiAdmin, renderReadingContentAdmin, renderPartnerships, renderIntegrations } from './views/adminPlus.js';
 import { renderParentDashboard } from './views/parent.js';
 
-Store.init();
+await Store.ready();
 
 const app = document.querySelector('#app');
 
@@ -105,7 +105,7 @@ function renderShell(user, route) {
   app.innerHTML = `
     <div class="app-shell">
       <aside class="sidebar">
-        <div class="logo"><div class="logo-mark">字</div><div><h1>字源小學堂</h1><small>可升級版 v2.3</small></div></div>
+        <div class="logo"><div class="logo-mark">字</div><div><h1>字源小學堂</h1><small>可升級版 v2.4 雲端同步</small></div></div>
         <div class="nav-group-title">${UI.roleName(user.role)}</div>
         ${nav.map(([path, icon, label]) => `<a class="nav-link ${route.path === path ? 'active' : ''}" href="#${path}"><span>${icon}</span><strong>${label}</strong></a>`).join('')}
         <div class="nav-group-title">常用操作</div>
@@ -144,7 +144,8 @@ function render() {
 }
 
 window.addEventListener('hashchange', render);
-window.addEventListener('db:changed', () => {});
+window.addEventListener('db:changed', render);
+window.addEventListener('cloud:changed', () => {});
 window.addEventListener('ui:toast', event => UI.toast(event.detail || '操作完成。'));
 window.addEventListener('pronunciation:changed', render);
 render();
