@@ -1,0 +1,3 @@
+版本：v2.3-firefix2
+修正：火部 AI 字庫、灶字匹配、本地 localStorage 自動遷移、GitHub Pages cache busting。
+驗證位置：管理端左側顯示「可升級版 v2.3」，管理端總覽描述顯示「版本 v2.3-firefix2」。
