@@ -67,3 +67,12 @@ const charSuggestion = AITutor.matchCharacter('河', [...SEED.radicals, { id: 'w
 if (charSuggestion.radicalId !== 'water' || !charSuggestion.words.includes('河水')) throw new Error('Character AI auto match failed.');
 const zaoSuggestion = AITutor.matchCharacter('灶', [...SEED.radicals, { id: 'fire', key: '火', name: '火部' }], [{ char: '灶', radicalId: 'fire', structure: '獨體', words: ['灶字'] }], { force: true });
 if (zaoSuggestion.radicalId !== 'fire' || zaoSuggestion.structure !== '左右' || zaoSuggestion.pinyin !== 'zào' || zaoSuggestion.jyutping !== 'zou3' || zaoSuggestion.component !== '土' || !zaoSuggestion.words.includes('爐灶')) throw new Error('Fire radical character AI auto match failed for 灶.');
+
+const { AiRemote } = await import(pathToFileURL(path.join(jsDir, 'utils/aiRemote.js')));
+global.window = {
+  ZIXUE_CLOUD_CONFIG: { supabaseUrl: 'https://example.supabase.co', supabaseAnonKey: 'sb_publishable_test_key_1234567890' },
+  ZIXUE_AI_CONFIG: { enabled: true, provider: 'supabase-edge', functionName: 'ai-match' }
+};
+if (!AiRemote.functionUrl().includes('/functions/v1/ai-match')) throw new Error('AI remote function URL builder failed.');
+const smart = await AITutor.matchCharacterSmart('灶', [...SEED.radicals, { id: 'fire', key: '火', name: '火部' }], [], { force: true, remote: false });
+if (smart.source !== 'local-ai' || smart.radicalId !== 'fire') throw new Error('AI smart local fallback failed.');

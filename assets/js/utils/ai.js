@@ -1,3 +1,4 @@
+import { AiRemote } from './aiRemote.js';
 const TEMPLATES = [
   '{name}正在學「{char}」這個字。',
   '今天我們用「{char}」組成「{word}」這個詞。',
@@ -652,6 +653,49 @@ function radicalSuggestion(key = '') {
   };
 }
 
+function mergeRemoteCharacter(remote = {}, local = {}, radicals = []) {
+  const candidate = remote.suggestion || remote.data || remote;
+  const radicalKey = normalizeRadicalKey(candidate.radicalKey || local.radicalKey || '');
+  const radical = findRadicalInList(radicals, radicalKey) || radicals.find(r => r.id === local.radicalId);
+  const words = Array.isArray(candidate.words) && candidate.words.length ? candidate.words : local.words;
+  return {
+    ...local,
+    char: firstHan(candidate.char || local.char),
+    radicalId: radical?.id || local.radicalId || '',
+    radicalKey,
+    structure: candidate.structure || local.structure,
+    pinyin: candidate.pinyin || local.pinyin,
+    zhuyin: candidate.zhuyin || local.zhuyin || '',
+    jyutping: candidate.jyutping || local.jyutping,
+    component: candidate.component ?? local.component,
+    meaning: candidate.meaning || local.meaning,
+    words,
+    imageHint: candidate.imageHint || local.imageHint || words?.[0] || local.char,
+    confidence: candidate.confidence || 'cloud-ai',
+    note: candidate.note || '',
+    source: 'edge-ai',
+    missingRadical: Boolean(radicalKey && !radical)
+  };
+}
+
+function mergeRemoteRadical(remote = {}, local = {}) {
+  const candidate = remote.suggestion || remote.data || remote;
+  const key = normalizeRadicalKey(candidate.key || local.key || '');
+  return {
+    ...local,
+    key,
+    name: candidate.name || local.name || `${key}部`,
+    title: candidate.title || local.title || `${key}部識字島`,
+    emoji: candidate.emoji || local.emoji || '🔤',
+    meaning: candidate.meaning || local.meaning || '',
+    story: candidate.story || local.story || '',
+    origin: Array.isArray(candidate.origin) && candidate.origin.length ? candidate.origin : local.origin,
+    confidence: candidate.confidence || 'cloud-ai',
+    note: candidate.note || '',
+    source: 'edge-ai'
+  };
+}
+
 export const AITutor = {
   generateSentence(character, studentName = '小朋友') {
     const word = character?.words?.[0] || character?.meaning || character?.char || '漢字';
@@ -671,6 +715,17 @@ export const AITutor = {
   },
   matchRadical(key = '') {
     return radicalSuggestion(key);
+  },
+  async matchRadicalSmart(key = '', options = {}) {
+    const local = radicalSuggestion(key);
+    if (!options.remote || !AiRemote.isConfigured()) return { ...local, source: 'local-ai' };
+    try {
+      const remote = await AiRemote.matchRadical(key, { local, locale: options.locale || 'zh-Hant' });
+      return mergeRemoteRadical(remote, local);
+    } catch (error) {
+      console.warn('遠端部首 AI 配對失敗，已改用本地字庫。', error);
+      return { ...local, source: 'local-ai', remoteError: error.message };
+    }
   },
   matchCharacter(char = '', radicals = [], characters = [], options = {}) {
     const clean = firstHan(char);
@@ -696,8 +751,24 @@ export const AITutor = {
       component: known.component ?? COMPONENT_HINTS[clean] ?? COMMON_COMPONENT_HINTS[clean] ?? (!force ? existing?.component : undefined) ?? fallbackComponent(clean, radicalKey),
       imageHint: known.imageHint || (!force ? existing?.imageHint : '') || words[0] || clean,
       confidence: known.meaning ? 'high' : (detectedRadical || existingRadical ? 'medium' : 'low'),
-      missingRadical: Boolean(radicalKey && !radical)
+      missingRadical: Boolean(radicalKey && !radical),
+      source: 'local-ai'
     };
+  },
+  async matchCharacterSmart(char = '', radicals = [], characters = [], options = {}) {
+    const local = this.matchCharacter(char, radicals, characters, options);
+    if (!options.remote || !AiRemote.isConfigured()) return local;
+    try {
+      const remote = await AiRemote.matchCharacter(char, {
+        local,
+        knownRadicals: radicals.map(r => ({ id: r.id, key: r.key, name: r.name })),
+        locale: options.locale || 'zh-Hant'
+      });
+      return mergeRemoteCharacter(remote, local, radicals);
+    } catch (error) {
+      console.warn('遠端漢字 AI 配對失敗，已改用本地字庫。', error);
+      return { ...local, source: 'local-ai', remoteError: error.message };
+    }
   },
   recommendFromMistakes(wrongs, radicals = []) {
     if (!wrongs.length) return ['今天可以挑戰新部首，保持每天 5 分鐘練習。'];

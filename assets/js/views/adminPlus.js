@@ -1,6 +1,7 @@
 import { Store } from '../core/store.js';
 import { UI } from '../components/ui.js';
 import { AITutor } from '../utils/ai.js';
+import { AiRemote } from '../utils/aiRemote.js';
 
 function db() { return Store.get(); }
 
@@ -102,8 +103,12 @@ export function renderSubscriptionAdmin(main) {
 
 export function renderAiAdmin(main) {
   const data = db();
+  const cfg = AiRemote.getConfig();
+  const aiMode = cfg.enabled ? 'edge-ai' : 'local-ai';
+  const aiBadge = cfg.enabled ? 'good' : 'warn';
+  const aiUrl = AiRemote.functionUrl(cfg) || '未設定';
   main.innerHTML = `
-    ${UI.topbar('AI 生成例句與推薦', '目前使用本地模板和規則引擎；日後可接入 OpenAI API 或校內私有模型。')}
+    ${UI.topbar('AI 生成例句與配對設定', 'v2.6 已加入 Supabase Edge Function 雲端 AI 配對；未啟用時仍使用本地字庫與規則引擎。')}
     ${tabs('admin-ai')}
     <div class="grid two">
       <div class="card">
@@ -115,15 +120,23 @@ export function renderAiAdmin(main) {
         <div id="aiOutput" class="ai-box"></div>
       </div>
       <div class="card">
-        <h3>AI 接口預留</h3>
-        <p>建議後端提供 <code>/api/ai/sentence</code>、<code>/api/ai/recommend</code>、<code>/api/ai/writing-feedback</code> 三個接口。</p>
-        <pre class="code-block">{
-  provider: 'openai',
-  model: 'gpt-4.1-mini',
-  safety: 'child_education',
-  locale: 'zh-Hant'
+        <h3>AI 配對模式</h3>
+        <p><span class="badge ${aiBadge}">${UI.escape(aiMode)}</span> ${cfg.enabled ? '已啟用雲端 AI 配對。' : '目前使用本地字庫；要使用真正 AI，請部署 Supabase Edge Function 並啟用 assets/js/config/ai.js。'}</p>
+        <p class="muted">Function URL：${UI.escape(aiUrl)}</p>
+        <pre class="code-block">window.ZIXUE_AI_CONFIG = {
+  enabled: ${cfg.enabled ? 'true' : 'false'},
+  provider: 'supabase-edge',
+  functionName: '${UI.escape(cfg.functionName)}',
+  locale: '${UI.escape(cfg.locale)}'
 }</pre>
+        <div class="actions"><button class="btn secondary" data-test-ai>測試「灶」AI配對</button></div>
+        <div id="aiTestOutput" class="ai-box"></div>
       </div>
+    </div>
+    <div class="card" style="margin-top:18px">
+      <h3>Edge AI 部署提醒</h3>
+      <p>OpenAI API Key 必須放在 Supabase Edge Function Secrets，不可以放在 GitHub Pages、Cloudflare Pages 或 Netlify 的前端文件內。</p>
+      <p class="muted">詳細流程見 <code>docs/AI_EDGE_SETUP.md</code>。如未部署 Edge Function，漢字管理的「AI自動匹配」會自動使用本地字庫，不會影響網站正常使用。</p>
     </div>
     <div class="card" style="margin-top:18px">
       <h3>生成記錄</h3>
@@ -140,7 +153,21 @@ export function renderAiAdmin(main) {
     main.querySelector('#aiOutput').innerHTML = `<ol class="clean-list">${sentences.map(s => `<li>${UI.escape(s)}</li>`).join('')}</ol>`;
     UI.toast('已生成例句。');
   });
+  main.querySelector('[data-test-ai]')?.addEventListener('click', async () => {
+    const box = main.querySelector('#aiTestOutput');
+    box.textContent = '測試中...';
+    const local = AITutor.matchCharacter('灶', db().radicals, db().characters, { force: true });
+    try {
+      const result = await AITutor.matchCharacterSmart('灶', db().radicals, db().characters, { force: true, remote: true });
+      box.innerHTML = `<pre class="code-block">${UI.escape(JSON.stringify({ mode: result.source, result }, null, 2))}</pre>`;
+      UI.toast(result.source === 'edge-ai' ? '雲端 AI 測試成功。' : '已回退本地字庫。');
+    } catch (error) {
+      box.innerHTML = `<pre class="code-block">${UI.escape(JSON.stringify({ mode: 'local-ai', error: error.message, local }, null, 2))}</pre>`;
+      UI.toast(`AI 測試失敗：${error.message}`);
+    }
+  });
 }
+
 
 export function renderReadingContentAdmin(main) {
   const data = db();

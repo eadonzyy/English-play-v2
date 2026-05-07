@@ -1,2 +1,9 @@
-chinese-learning-mvp-v2.5-ai-match
-Improves Chinese character AI auto-match with expanded radical aliases, common character knowledge pack, auto-create missing radicals, and safer fallback rules.
+字源小學堂 v2.6-edge-ai-match
+
+功能：
+- 保留 Supabase 雲端資料同步。
+- 保留本地漢字/部首 AI 字庫。
+- 新增 Supabase Edge Function 雲端 AI 配對。
+- 新增 assets/js/config/ai.js 前端開關。
+- 新增 supabase/functions/ai-match/index.ts，OpenAI API Key 只放 Supabase Secrets。
+- 未部署 Edge Function 時，自動回退本地字庫，不影響網站使用。

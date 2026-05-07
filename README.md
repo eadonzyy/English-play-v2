@@ -147,3 +147,12 @@ docs/SUPABASE_SETUP.md
 
 - 未設定 Supabase：資料只存在目前瀏覽器。
 - 已設定 Supabase：所有電腦讀寫同一份雲端資料。
+
+## v2.6 更新：Supabase Edge Function 雲端 AI 配對
+
+- 新增 `assets/js/config/ai.js`：可控制是否啟用雲端 AI 配對。
+- 新增 `assets/js/utils/aiRemote.js`：負責從前端呼叫 Supabase Edge Function。
+- 新增 `supabase/functions/ai-match/index.ts`：後端 AI 配對服務，OpenAI API Key 放在 Supabase Secrets。
+- 新增 `docs/AI_EDGE_SETUP.md`：完整部署流程。
+- 漢字管理和部首管理的「AI自動匹配」現在會優先使用雲端 AI；如果未部署或失敗，自動回退本地字庫。
+

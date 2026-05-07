@@ -1,0 +1,4 @@
+project_id = "nshqikclkpkmxwyfpidq"
+
+[functions.ai-match]
+verify_jwt = false

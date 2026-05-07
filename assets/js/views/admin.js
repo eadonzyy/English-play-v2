@@ -38,66 +38,105 @@ function structureOptions(selected = '左右') {
 function bindCharacterAi(main, editing) {
   const form = main.querySelector('#charForm');
   const input = form?.elements.char;
-  const fill = (force = false) => {
+  const button = main.querySelector('[data-ai-char]');
+  const fill = async (force = false, remote = false) => {
     const char = input.value.trim();
     if (!char) {
       UI.toast('請先輸入漢字。');
       input.focus();
       return;
     }
-    let suggestion = AITutor.matchCharacter(char, db().radicals, db().characters, { force });
-    if (suggestion.missingRadical && suggestion.radicalKey) {
-      const radicalInfo = AITutor.matchRadical(suggestion.radicalKey);
-      Store.mutate(data => {
-        const exists = data.radicals.some(r => r.key === radicalInfo.key || r.name === radicalInfo.name);
-        if (!exists) data.radicals.push({ id: Store.uid('rad'), ...radicalInfo, createdAt: new Date().toISOString().slice(0, 10) });
-      });
-      const select = form.elements.radicalId;
-      if (select) select.innerHTML = radicalOptions(db(), '');
-      suggestion = AITutor.matchCharacter(char, db().radicals, db().characters, { force });
+    const oldText = button?.textContent;
+    if (button && remote) {
+      button.disabled = true;
+      button.textContent = 'AI匹配中...';
     }
-    setFormValue(form, 'char', suggestion.char, true);
-    if (suggestion.radicalId) setFormValue(form, 'radicalId', suggestion.radicalId, force || !editing);
-    setFormValue(form, 'structure', suggestion.structure, force || !editing);
-    setFormValue(form, 'pinyin', suggestion.pinyin, force);
-    setFormValue(form, 'jyutping', suggestion.jyutping, force);
-    setFormValue(form, 'component', suggestion.component, force);
-    setFormValue(form, 'meaning', suggestion.meaning, force);
-    setFormValue(form, 'words', suggestion.words, force);
-    setFormValue(form, 'imageHint', suggestion.imageHint, force);
-    if (suggestion.missingRadical) {
-      UI.toast(`已匹配資料，但建議先新增「${suggestion.radicalKey}」部，或手動選擇正確部首。`);
-    } else {
-      UI.toast(suggestion.confidence === 'high' ? '已根據內置 AI 字庫匹配資料。' : '已根據部首規則智能匹配，請再檢查。');
+    try {
+      let suggestion = remote
+        ? await AITutor.matchCharacterSmart(char, db().radicals, db().characters, { force, remote: true })
+        : AITutor.matchCharacter(char, db().radicals, db().characters, { force });
+      if (suggestion.missingRadical && suggestion.radicalKey) {
+        const radicalInfo = remote
+          ? await AITutor.matchRadicalSmart(suggestion.radicalKey, { remote: true })
+          : AITutor.matchRadical(suggestion.radicalKey);
+        Store.mutate(data => {
+          const exists = data.radicals.some(r => r.key === radicalInfo.key || r.name === radicalInfo.name);
+          if (!exists) data.radicals.push({ id: Store.uid('rad'), ...radicalInfo, createdAt: new Date().toISOString().slice(0, 10) });
+        });
+        const select = form.elements.radicalId;
+        if (select) select.innerHTML = radicalOptions(db(), '');
+        suggestion = remote
+          ? await AITutor.matchCharacterSmart(char, db().radicals, db().characters, { force, remote: true })
+          : AITutor.matchCharacter(char, db().radicals, db().characters, { force });
+      }
+      setFormValue(form, 'char', suggestion.char, true);
+      if (suggestion.radicalId) setFormValue(form, 'radicalId', suggestion.radicalId, force || !editing);
+      setFormValue(form, 'structure', suggestion.structure, force || !editing);
+      setFormValue(form, 'pinyin', suggestion.pinyin, force);
+      setFormValue(form, 'jyutping', suggestion.jyutping, force);
+      setFormValue(form, 'component', suggestion.component, force);
+      setFormValue(form, 'meaning', suggestion.meaning, force);
+      setFormValue(form, 'words', suggestion.words, force);
+      setFormValue(form, 'imageHint', suggestion.imageHint, force);
+      const sourceText = suggestion.source === 'edge-ai' ? '雲端 AI' : '本地字庫';
+      if (suggestion.remoteError) {
+        UI.toast(`遠端 AI 暫不可用，已用本地字庫匹配：${suggestion.remoteError}`);
+      } else if (suggestion.missingRadical) {
+        UI.toast(`已用${sourceText}匹配，但建議先新增「${suggestion.radicalKey}」部，或手動選擇正確部首。`);
+      } else {
+        UI.toast(suggestion.source === 'edge-ai' ? '已用雲端 AI 匹配漢字資料。' : (suggestion.confidence === 'high' ? '已根據內置 AI 字庫匹配資料。' : '已根據部首規則智能匹配，請再檢查。'));
+      }
+    } finally {
+      if (button && remote) {
+        button.disabled = false;
+        button.textContent = oldText;
+      }
     }
   };
-  main.querySelector('[data-ai-char]')?.addEventListener('click', () => fill(true));
-  input?.addEventListener('change', () => fill(false));
+  button?.addEventListener('click', () => fill(true, true));
+  input?.addEventListener('change', () => fill(false, false));
 }
 
 function bindRadicalAi(main, editing) {
   const form = main.querySelector('#radicalForm');
   const input = form?.elements.key;
-  const fill = (force = false) => {
+  const button = main.querySelector('[data-ai-radical]');
+  const fill = async (force = false, remote = false) => {
     const key = input.value.trim();
     if (!key) {
       UI.toast('請先輸入部首字。');
       input.focus();
       return;
     }
-    const suggestion = AITutor.matchRadical(key);
-    setFormValue(form, 'key', suggestion.key, true);
-    setFormValue(form, 'name', suggestion.name, force || !editing);
-    setFormValue(form, 'title', suggestion.title, force || !editing);
-    setFormValue(form, 'emoji', suggestion.emoji, force || !editing);
-    setFormValue(form, 'meaning', suggestion.meaning, force || !editing);
-    setFormValue(form, 'story', suggestion.story, force || !editing);
-    setFormValue(form, 'origin', suggestion.origin, force || !editing);
-    UI.toast('已自動匹配部首資料。');
+    const oldText = button?.textContent;
+    if (button && remote) {
+      button.disabled = true;
+      button.textContent = 'AI匹配中...';
+    }
+    try {
+      const suggestion = remote
+        ? await AITutor.matchRadicalSmart(key, { remote: true })
+        : AITutor.matchRadical(key);
+      setFormValue(form, 'key', suggestion.key, true);
+      setFormValue(form, 'name', suggestion.name, force || !editing);
+      setFormValue(form, 'title', suggestion.title, force || !editing);
+      setFormValue(form, 'emoji', suggestion.emoji, force || !editing);
+      setFormValue(form, 'meaning', suggestion.meaning, force || !editing);
+      setFormValue(form, 'story', suggestion.story, force || !editing);
+      setFormValue(form, 'origin', suggestion.origin, force || !editing);
+      if (suggestion.remoteError) UI.toast(`遠端 AI 暫不可用，已用本地字庫匹配：${suggestion.remoteError}`);
+      else UI.toast(suggestion.source === 'edge-ai' ? '已用雲端 AI 匹配部首資料。' : '已自動匹配部首資料。');
+    } finally {
+      if (button && remote) {
+        button.disabled = false;
+        button.textContent = oldText;
+      }
+    }
   };
-  main.querySelector('[data-ai-radical]')?.addEventListener('click', () => fill(true));
-  input?.addEventListener('change', () => fill(false));
+  button?.addEventListener('click', () => fill(true, true));
+  input?.addEventListener('change', () => fill(false, false));
 }
+
 
 export function renderAdminDashboard(main) {
   const data = db();
@@ -105,7 +144,7 @@ export function renderAdminDashboard(main) {
   const cloudMessage = cloud?.message || '目前使用本機模式。若要多台電腦看到同一份內容，請按 docs/SUPABASE_SETUP.md 啟用 Supabase 雲端同步。';
   const cloudBadge = cloud?.mode === 'cloud' ? 'good' : cloud?.mode === 'error' ? 'bad' : 'warn';
   main.innerHTML = `
-    ${UI.topbar('管理端', '維護部首、漢字、題目與素材。版本 v2.5-ai-match：雲端同步正常，已升級漢字 AI 配對字庫與部首規則。')}
+    ${UI.topbar('管理端', '維護部首、漢字、題目與素材。版本 v2.6-edge-ai-match：保留本地字庫，新增 Supabase Edge Function 雲端 AI 配對。')}
     ${tabs('admin-dashboard')}
     <div class="grid four">
       <div class="card kpi"><div><span class="badge good">部首</span><div class="num">${data.radicals.length}</div></div><div class="emoji">🔤</div></div>
@@ -154,7 +193,7 @@ export function renderCharacterAdmin(main, query = {}) {
   const editing = query.edit ? data.characters.find(c => c.id === query.edit) : null;
   const title = editing ? `修改漢字：${editing.char}` : '新增漢字';
   main.innerHTML = `
-    ${UI.topbar('漢字管理', '新增、修改或查看每個部首下的漢字資料。輸入漢字後可自動匹配資料；v2.5 已擴充常用字、部首別名與自動補建部首。')}
+    ${UI.topbar('漢字管理', '新增、修改或查看每個部首下的漢字資料。輸入漢字後可自動匹配資料；v2.6 支援本地字庫與雲端 AI 配對，未部署 Edge Function 時會自動回退本地字庫。')}
     ${tabs('admin-characters')}
     <div class="grid two">
       <div class="card">
