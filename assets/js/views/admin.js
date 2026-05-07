@@ -32,7 +32,7 @@ function radicalOptions(data, selectedId = '') {
 }
 
 function structureOptions(selected = '左右') {
-  return ['左右', '上下', '包圍', '獨體', '品字形'].map(value => `<option ${value === selected ? 'selected' : ''}>${value}</option>`).join('');
+  return ['左右', '上下', '包圍', '半包圍', '獨體', '品字形', '左中右'].map(value => `<option ${value === selected ? 'selected' : ''}>${value}</option>`).join('');
 }
 
 function bindCharacterAi(main, editing) {
@@ -45,7 +45,17 @@ function bindCharacterAi(main, editing) {
       input.focus();
       return;
     }
-    const suggestion = AITutor.matchCharacter(char, db().radicals, db().characters, { force });
+    let suggestion = AITutor.matchCharacter(char, db().radicals, db().characters, { force });
+    if (suggestion.missingRadical && suggestion.radicalKey) {
+      const radicalInfo = AITutor.matchRadical(suggestion.radicalKey);
+      Store.mutate(data => {
+        const exists = data.radicals.some(r => r.key === radicalInfo.key || r.name === radicalInfo.name);
+        if (!exists) data.radicals.push({ id: Store.uid('rad'), ...radicalInfo, createdAt: new Date().toISOString().slice(0, 10) });
+      });
+      const select = form.elements.radicalId;
+      if (select) select.innerHTML = radicalOptions(db(), '');
+      suggestion = AITutor.matchCharacter(char, db().radicals, db().characters, { force });
+    }
     setFormValue(form, 'char', suggestion.char, true);
     if (suggestion.radicalId) setFormValue(form, 'radicalId', suggestion.radicalId, force || !editing);
     setFormValue(form, 'structure', suggestion.structure, force || !editing);
@@ -95,7 +105,7 @@ export function renderAdminDashboard(main) {
   const cloudMessage = cloud?.message || '目前使用本機模式。若要多台電腦看到同一份內容，請按 docs/SUPABASE_SETUP.md 啟用 Supabase 雲端同步。';
   const cloudBadge = cloud?.mode === 'cloud' ? 'good' : cloud?.mode === 'error' ? 'bad' : 'warn';
   main.innerHTML = `
-    ${UI.topbar('管理端', '維護部首、漢字、題目與素材。版本 v2.4.1-syncfix：已加入 Supabase 逾時、錯誤顯示與 stuck syncing 修正。')}
+    ${UI.topbar('管理端', '維護部首、漢字、題目與素材。版本 v2.5-ai-match：雲端同步正常，已升級漢字 AI 配對字庫與部首規則。')}
     ${tabs('admin-dashboard')}
     <div class="grid four">
       <div class="card kpi"><div><span class="badge good">部首</span><div class="num">${data.radicals.length}</div></div><div class="emoji">🔤</div></div>
@@ -144,7 +154,7 @@ export function renderCharacterAdmin(main, query = {}) {
   const editing = query.edit ? data.characters.find(c => c.id === query.edit) : null;
   const title = editing ? `修改漢字：${editing.char}` : '新增漢字';
   main.innerHTML = `
-    ${UI.topbar('漢字管理', '新增、修改或查看每個部首下的漢字資料。輸入漢字後可自動匹配資料；v2.3 已修正「灶」和火部字。')}
+    ${UI.topbar('漢字管理', '新增、修改或查看每個部首下的漢字資料。輸入漢字後可自動匹配資料；v2.5 已擴充常用字、部首別名與自動補建部首。')}
     ${tabs('admin-characters')}
     <div class="grid two">
       <div class="card">

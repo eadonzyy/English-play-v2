@@ -1,2 +1,2 @@
-chinese-learning-mvp-v2.4.2-publishable-key-fix
-Fixes stuck syncing status, adds Supabase request timeout and persistent error status.
+chinese-learning-mvp-v2.5-ai-match
+Improves Chinese character AI auto-match with expanded radical aliases, common character knowledge pack, auto-create missing radicals, and safer fallback rules.

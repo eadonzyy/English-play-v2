@@ -1,4 +1,4 @@
-export const APP_VERSION = 'v2.4.2-publishable-key-fix';
+export const APP_VERSION = 'v2.5-ai-match';
 window.ZIXUE_APP_VERSION = APP_VERSION;
 import { Store } from './core/store.js';
 import { Auth } from './core/auth.js';
