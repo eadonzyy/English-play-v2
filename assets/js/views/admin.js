@@ -95,7 +95,7 @@ export function renderAdminDashboard(main) {
   const cloudMessage = cloud?.message || '目前使用本機模式。若要多台電腦看到同一份內容，請按 docs/SUPABASE_SETUP.md 啟用 Supabase 雲端同步。';
   const cloudBadge = cloud?.mode === 'cloud' ? 'good' : cloud?.mode === 'error' ? 'bad' : 'warn';
   main.innerHTML = `
-    ${UI.topbar('管理端', '維護部首、漢字、題目與素材。版本 v2.4-cloud-sync：已加入 GitHub Pages + Supabase 多電腦同步方案。')}
+    ${UI.topbar('管理端', '維護部首、漢字、題目與素材。版本 v2.4.1-syncfix：已加入 Supabase 逾時、錯誤顯示與 stuck syncing 修正。')}
     ${tabs('admin-dashboard')}
     <div class="grid four">
       <div class="card kpi"><div><span class="badge good">部首</span><div class="num">${data.radicals.length}</div></div><div class="emoji">🔤</div></div>
@@ -106,7 +106,7 @@ export function renderAdminDashboard(main) {
     <div class="card" style="margin-top:18px">
       <h3>資料同步狀態</h3>
       <p><span class="badge ${cloudBadge}">${UI.escape(cloud?.mode || 'local')}</span> ${UI.escape(cloudMessage)}</p>
-      <p class="muted">GitHub Pages 是靜態網站，不能直接保存所有電腦共用的資料。v2.4 已加入 Supabase 雲端同步；設定後，一台電腦修改漢字、部首、班級或題目，其他電腦重新打開網站即可看到同一份資料。</p>
+      <p class="muted">GitHub Pages 是靜態網站，不能直接保存所有電腦共用的資料。v2.4.1 已修正雲端同步一直停在 syncing 的問題；如果顯示 error，請按提示檢查 Supabase URL、anon key、app_state 資料表和 RLS policy。</p>
       <div class="actions">
         <button class="btn secondary" data-cloud-pull>從雲端讀取</button>
         <button class="btn primary" data-cloud-push>上傳本機資料到雲端</button>

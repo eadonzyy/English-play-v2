@@ -4,7 +4,7 @@ import { CloudSync } from './cloudSync.js';
 const DB_KEY = 'zixue_db_v2';
 const AUTH_KEY = 'zixue_current_user';
 const SCHEMA_VERSION = 3;
-const PATCH_VERSION = '20260507-cloud-sync-v24';
+const PATCH_VERSION = '20260507-cloud-sync-v241';
 
 const FIRE_RADICAL = {
   id: 'rad_fire_auto',
@@ -115,7 +115,7 @@ function scheduleCloudPush(db) {
   pushTimer = setTimeout(() => {
     CloudSync.push(clone(db)).catch(error => {
       console.warn('雲端同步失敗。', error);
-      window.dispatchEvent(new CustomEvent('cloud:changed', { detail: { ok: false, mode: 'error', message: `雲端同步失敗：${error.message}` } }));
+      CloudSync.setStatus({ ok: false, mode: 'error', message: `雲端同步失敗：${error.message}` });
     });
   }, 350);
 }
@@ -157,7 +157,7 @@ export const Store = {
         return local;
       } catch (error) {
         console.warn('雲端讀取失敗，已改用本機快取。', error);
-        window.dispatchEvent(new CustomEvent('cloud:changed', { detail: { ok: false, mode: 'error', message: `雲端讀取失敗，已改用本機資料：${error.message}` } }));
+        CloudSync.setStatus({ ok: false, mode: 'error', message: `雲端讀取失敗，已改用本機資料：${error.message}` });
         return local;
       }
     })();

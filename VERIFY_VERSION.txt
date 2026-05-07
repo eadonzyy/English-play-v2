@@ -1,4 +1,2 @@
-Version: v2.4-cloud-sync
-Date: 2026-05-07
-Main change: Added Supabase cloud sync so GitHub Pages deployments can share content across computers/browsers.
-Check: Admin dashboard should show v2.4-cloud-sync and data sync status.
+chinese-learning-mvp-v2.4.1-syncfix
+Fixes stuck syncing status, adds Supabase request timeout and persistent error status.
